@@ -31,7 +31,7 @@ export const MIN_DELAY_MS = 2000;
 
 const BODY = String.raw`
 (function () {
-  if (window.__tscLoaded) { alert("TikTok Smart Cleaner ya está cargado en esta página."); return; }
+  if (window.__tscCleanup) { try { window.__tscCleanup(); } catch (e) {} }   // sustituye una tarjeta anterior
   window.__tscLoaded = true;
   var CFG = __CFG__;
   var norm = function (s) {
@@ -67,7 +67,8 @@ const BODY = String.raw`
   document.addEventListener("keydown", onKey, true);
   function stop(msg) { stopped = true; if (msg) say(msg); }
   $x.onclick = function () { if (running) stop("Detenido por ti."); else { cleanup(); } };
-  function cleanup() { document.removeEventListener("keydown", onKey, true); box.remove(); window.__tscLoaded = false; }
+  function cleanup() { stopped = true; document.removeEventListener("keydown", onKey, true); box.remove(); window.__tscLoaded = false; window.__tscCleanup = null; }
+  window.__tscCleanup = cleanup;
 
   // ---------- localizar filas (SOLO dentro de la ventana «Siguiendo») ----------
   function handleOf(a) { var m = (a.getAttribute("href") || "").match(/\/@([^\/?#]+)/); return m ? norm(m[1]) : null; }
@@ -181,7 +182,16 @@ const BODY = String.raw`
     try { navigator.clipboard.writeText(done.map(function (k) { return "@" + k; }).join("\n")); } catch (e) {}
     console.log("[TikTok Smart Cleaner] procesadas:", done, "omitidas por amigos:", skipped, "filas vistas:", seenCount());
   }
-  $go.onclick = function () { if (!running) run(); };
+  $go.onclick = function () {
+    if (running) return;
+    console.log("[TikTok Smart Cleaner] Iniciar pulsado");
+    say("Iniciando…");
+    run().catch(function (err) {
+      running = false; $go.disabled = false; $go.textContent = CFG.dryRun ? "Reintentar simulación" : "Reintentar";
+      say("Error interno: " + (err && err.message ? err.message : err) + ". Pulsa Reintentar o recarga la página.");
+      console.error("[TikTok Smart Cleaner]", err);
+    });
+  };
 })();
 `;
 
