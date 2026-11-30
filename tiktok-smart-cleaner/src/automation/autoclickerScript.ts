@@ -43,7 +43,7 @@ const BODY = String.raw`
   var FOLLOWING = /^(following|siguiendo)$/i, MUTUAL = /^(friends|amigos)$/i;
   var BLOCK = /captcha|verify|verific|too many|demasiad|try again later|int[eé]ntalo m[aá]s tarde|l[ií]mite|suspicious|sospech/i;
   var POPUP = '[data-e2e="follow-info-popup"]';
-  var running = false, stopped = false, done = [], skipped = [], failed = 0, scanned = Object.create(null), seen = Object.create(null);
+  var running = false, stopped = false, done = [], skipped = [], failed = 0, scanned = Object.create(null), seen = Object.create(null), doneSet = Object.create(null), revertedSet = Object.create(null), reverted = 0, view = null;
 
   // ---------- presupuesto diario (guardado en este navegador) ----------
   var today = new Date().toISOString().slice(0, 10), DKEY = "tsc:day";
@@ -133,7 +133,17 @@ const BODY = String.raw`
       root = document.querySelector(POPUP);
       if (!root) { reason = "Se cerró la ventana «Siguiendo»."; stop(reason); break; }
       var map = rows(root), acted = false;
-      for (var key in map) { seen[key] = 1; }
+      var vf = 0, vm = 0, vt = 0, vn = 0;
+      for (var key in map) {
+        seen[key] = 1; vn++;
+        if (map[key].mutual) vm++; else vf++;
+        if (targets[key]) vt++;
+        // una cuenta que ya procesamos y vuelve a salir como «Siguiendo»: TikTok no registró el cambio
+        if (doneSet[key] && !map[key].mutual && !revertedSet[key]) { revertedSet[key] = 1; reverted++; }
+      }
+      view = { rows: vn, following: vf, mutual: vm, inList: vt };
+      console.log("[TikTok Smart Cleaner] vista:", view, "revertidas:", reverted);
+      if (reverted >= 3) { reason = "TikTok NO está registrando los cambios: " + reverted + " cuentas ya procesadas siguen apareciendo como «Siguiendo». Detenido: puede ser un límite silencioso. Espera unas horas y comprueba tu perfil."; stop(reason); break; }
       for (var key2 in map) {
         if (stopped || done.length >= CFG.maxPerRun || (!CFG.dryRun && dayLeft() <= 0)) break;
         if (!targets[key2] || scanned[key2]) continue;
@@ -148,7 +158,7 @@ const BODY = String.raw`
           r.btn.click();
           await wait(1500);
           var after = (r.btn.isConnected ? (r.btn.textContent || "").trim() : "");
-          if (!r.btn.isConnected || !FOLLOWING.test(after)) { done.push(key2); failed = 0; addDay(1); say(done.length + " hechas (hoy " + dayCount() + "/" + CFG.maxPerDay + ") · @" + key2); }
+          if (!r.btn.isConnected || !FOLLOWING.test(after)) { done.push(key2); doneSet[key2] = 1; failed = 0; addDay(1); say(done.length + " hechas (hoy " + dayCount() + "/" + CFG.maxPerDay + ") · @" + key2); }
           else { failed++; say("@" + key2 + ": TikTok no confirmó el cambio (" + failed + "/3)."); if (failed >= 3) { reason = "Demasiados fallos seguidos. Detenido por seguridad."; stop(reason); break; } }
           acted = true;
           await wait(CFG.delayMs);
@@ -178,7 +188,7 @@ const BODY = String.raw`
     $go.onclick = cleanup;
     var left = total - done.length - skipped.length;
     if (!reason && !stopped) reason = done.length >= CFG.maxPerRun ? "Tope por ejecución alcanzado." : (!CFG.dryRun && dayLeft() <= 0 ? "Límite diario alcanzado." : "");
-    say("Fin: " + done.length + " " + (CFG.dryRun ? "marcadas" : "procesadas") + ", " + skipped.length + " amigos mutuos omitidos (intactos), " + left + " no vistas todavía. Filas cargadas por TikTok: " + seenCount() + (rounds ? ", tandas: " + (rounds + 1) : "") + ". " + (stopped ? $s.textContent.replace(/^Fin:.*$/, "") : reason));
+    say("Fin: " + done.length + " " + (CFG.dryRun ? "marcadas" : "procesadas") + ", " + skipped.length + " amigos mutuos omitidos (intactos), " + left + " no vistas todavía. Filas cargadas por TikTok: " + seenCount() + (rounds ? ", tandas: " + (rounds + 1) : "") + (view ? ". Última vista: " + view.rows + " filas (" + view.following + " siguiendo, " + view.mutual + " amigos, " + view.inList + " en tu lista)" : "") + ". " + (stopped ? $s.textContent.replace(/^Fin:.*$/, "") : reason));
     try { navigator.clipboard.writeText(done.map(function (k) { return "@" + k; }).join("\n")); } catch (e) {}
     console.log("[TikTok Smart Cleaner] procesadas:", done, "omitidas por amigos:", skipped, "filas vistas:", seenCount());
   }
