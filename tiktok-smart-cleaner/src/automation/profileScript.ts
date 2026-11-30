@@ -8,7 +8,7 @@
  * Garantías:
  *  - Solo visita cuentas de `targets` (no mutuas, fuera de la lista blanca).
  *  - Jamás pulsa «Amigos/Friends» (mutuos) ni botones que no estén en la cabecera del perfil.
- *  - Comprueba que el nombre del perfil coincide con la cuenta buscada antes de actuar.
+ *  - Confirma la cuenta por la dirección de la página y solo pulsa el botón de la cabecera del perfil, si es único.
  *  - Ritmo lento, tope por sesión y por día, parada con Esc/Detener.
  *  - Cada 10 cuentas revisita una anterior: si sigue como «Siguiendo», TikTok no está
  *    registrando los cambios y se detiene.
@@ -86,15 +86,17 @@ const BODY = String.raw`
     if (FOLLOWISH.test(t)) return "notfollowing";
     return "unknown";
   }
-  // El botón se busca SOLO junto al título del perfil, y solo si el título coincide con la cuenta esperada.
+  // La cuenta se confirma por la URL (here === expected). El título de TikTok es el NOMBRE visible, no el usuario.
+  // El botón se busca solo en la cabecera del perfil, subiendo desde el título, y solo si hay UNO inequívoco.
   async function findFollow(expected) {
     for (var i = 0; i < 30; i++) {
       var title = document.querySelector('[data-e2e="user-title"]');
-      if (title && norm(title.textContent) === expected) {
+      if (title && here === expected) {
         var el = title;
-        for (var j = 0; j < 8 && el; j++, el = el.parentElement) {
-          var b = el.querySelector('[data-e2e="follow-button"]');
-          if (b) return b;
+        for (var j = 0; j < 10 && el; j++, el = el.parentElement) {
+          var bs = el.querySelectorAll('[data-e2e="follow-button"]');
+          if (bs.length === 1) return bs[0];
+          if (bs.length > 1) return null;          // ambiguo: no arriesgar
         }
       } else if (GONE.test(document.body.innerText || "")) return "gone";      // cuenta borrada o renombrada
       await wait(500);
