@@ -23,6 +23,8 @@ export interface AutoclickerConfig {
   maxPerDay: number;
   /** Si true, solo resalta y registra; no hace clic. */
   dryRun: boolean;
+  /** Cerrar y reabrir la ventana «Siguiendo» para cargar la siguiente tanda (solo en modo real). */
+  reopen?: boolean;
 }
 
 export const MIN_DELAY_MS = 2000;
@@ -103,13 +105,28 @@ const BODY = String.raw`
   };
   var seenCount = function () { return Object.keys(seen).length; };
 
+  // ---------- reabrir la ventana para cargar la siguiente tanda ----------
+  async function reopen() {
+    var c = document.querySelector('[data-e2e="follow-popup-close"]');
+    if (c) c.click();
+    await wait(1500);
+    var o = document.querySelector('[data-e2e="following-count"]') || document.querySelector('[data-e2e="following"]');
+    if (!o) return false;
+    o.click();
+    for (var i = 0; i < 12; i++) {
+      await wait(500);
+      if (document.querySelector(POPUP)) { await wait(2000); return true; }
+    }
+    return false;
+  }
+
   // ---------- bucle principal ----------
   async function run() {
     var root = document.querySelector(POPUP);
     if (!root) { say("No veo la ventana «Siguiendo». Ve a TU perfil y pulsa el contador «Siguiendo» (no el menú de la izquierda)."); return; }
     if (!CFG.dryRun && dayLeft() <= 0) { say("Has alcanzado el límite de hoy (" + CFG.maxPerDay + "). Sigue mañana."); return; }
     running = true; stopped = false; $go.disabled = true;
-    var idle = 0, reason = "";
+    var idle = 0, reason = "", rounds = 0, lastDone = -1;
     while (!stopped && done.length < CFG.maxPerRun && done.length < total && (CFG.dryRun || dayLeft() > 0)) {
       if (blocked()) { reason = "TikTok pide verificación o ha limitado la acción. Detenido: resuélvelo tú y vuelve más tarde."; stop(reason); break; }
       root = document.querySelector(POPUP);
@@ -144,13 +161,23 @@ const BODY = String.raw`
       await wait(1800);
       var after2 = rows(root); for (var k3 in after2) seen[k3] = 1;
       if (sc.scrollTop === top && seenCount() === before) idle++; else idle = 0;
-      if (idle >= 4) { reason = "TikTok no carga más filas (" + seenCount() + " vistas en total)."; break; }
+      if (idle >= 4) {
+        if (!CFG.dryRun && CFG.reopen && rounds < 300) {
+          if (done.length === lastDone) { reason = "Sin progreso tras reabrir la lista (" + rounds + " tandas). Detenido."; break; }
+          lastDone = done.length; rounds++;
+          say(done.length + " hechas. Reabriendo la lista para cargar la siguiente tanda (" + rounds + ")…");
+          if (!(await reopen())) { reason = "No pude reabrir la ventana «Siguiendo». Ábrela tú y vuelve a iniciar."; break; }
+          idle = 0; continue;
+        }
+        reason = "TikTok no carga más filas (" + seenCount() + " vistas en total)." + (CFG.dryRun ? " En simulación no se reabre la lista: en modo real sí se pasa a la siguiente tanda." : "");
+        break;
+      }
     }
     running = false; $go.disabled = false; $go.textContent = "Cerrar";
     $go.onclick = cleanup;
     var left = total - done.length - skipped.length;
     if (!reason && !stopped) reason = done.length >= CFG.maxPerRun ? "Tope por ejecución alcanzado." : (!CFG.dryRun && dayLeft() <= 0 ? "Límite diario alcanzado." : "");
-    say("Fin: " + done.length + " " + (CFG.dryRun ? "marcadas" : "procesadas") + ", " + skipped.length + " amigos mutuos omitidos (intactos), " + left + " no vistas todavía. Filas cargadas por TikTok: " + seenCount() + ". " + (stopped ? $s.textContent.replace(/^Fin:.*$/, "") : reason));
+    say("Fin: " + done.length + " " + (CFG.dryRun ? "marcadas" : "procesadas") + ", " + skipped.length + " amigos mutuos omitidos (intactos), " + left + " no vistas todavía. Filas cargadas por TikTok: " + seenCount() + (rounds ? ", tandas: " + (rounds + 1) : "") + ". " + (stopped ? $s.textContent.replace(/^Fin:.*$/, "") : reason));
     try { navigator.clipboard.writeText(done.map(function (k) { return "@" + k; }).join("\n")); } catch (e) {}
     console.log("[TikTok Smart Cleaner] procesadas:", done, "omitidas por amigos:", skipped, "filas vistas:", seenCount());
   }
@@ -165,6 +192,7 @@ export function buildAutoclickerScript(cfg: AutoclickerConfig): string {
     maxPerRun: Math.max(1, Math.floor(cfg.maxPerRun)),
     maxPerDay: Math.max(1, Math.floor(cfg.maxPerDay)),
     dryRun: !!cfg.dryRun,
+    reopen: cfg.reopen !== false,
   };
   // JSON válido y seguro dentro de un <script>/consola (escapa < y separadores Unicode)
   const json = JSON.stringify(safe)

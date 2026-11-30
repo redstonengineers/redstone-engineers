@@ -13,6 +13,10 @@ describe("buildAutoclickerScript", () => {
     expect(s).toContain('"maxPerRun":1');
     expect(s).toContain('"maxPerDay":1');
   });
+  it("reabrir está activo por defecto y se puede desactivar", () => {
+    expect(buildAutoclickerScript(cfg)).toContain('"reopen":true');
+    expect(buildAutoclickerScript({ ...cfg, reopen: false })).toContain('"reopen":false');
+  });
   it("escapa < y no deja inyectar etiquetas", () => {
     expect(buildAutoclickerScript(cfg)).not.toContain("</script>");
   });

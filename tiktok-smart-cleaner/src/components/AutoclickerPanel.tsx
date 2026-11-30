@@ -10,10 +10,11 @@ export function AutoclickerPanel({ keys }: { keys: string[] }) {
   const [max, setMax] = useState(25);
   const [perDay, setPerDay] = useState(100);
   const [dry, setDry] = useState(true);
+  const [reopen, setReopen] = useState(true);
   const [ack, setAck] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const cfg = useMemo(() => ({ targets: keys, delayMs: Math.max(MIN_DELAY_MS, delay * 1000), maxPerRun: max, maxPerDay: Math.max(1, perDay), dryRun: dry }), [keys, delay, max, perDay, dry]);
+  const cfg = useMemo(() => ({ targets: keys, delayMs: Math.max(MIN_DELAY_MS, delay * 1000), maxPerRun: max, maxPerDay: Math.max(1, perDay), dryRun: dry, reopen }), [keys, delay, max, perDay, dry, reopen]);
   const ready = keys.length > 0 && (dry || ack);
 
   const copy = async () => {
@@ -39,6 +40,8 @@ export function AutoclickerPanel({ keys }: { keys: string[] }) {
           className="w-full rounded-md border border-ink-600 bg-ink-850 px-2 py-1.5 text-sm text-zinc-200" />
       </label>
       <label className="flex items-center gap-2 text-zinc-300"><input type="checkbox" checked={dry} onChange={(e) => setDry(e.target.checked)} /> Simulación (solo resalta, no hace clic)</label>
+      <label className="flex items-start gap-2 text-zinc-300"><input type="checkbox" className="mt-0.5" checked={reopen} onChange={(e) => setReopen(e.target.checked)} />
+        <span>Reabrir la lista «Siguiendo» automáticamente para cargar la siguiente tanda (TikTok solo muestra ~28 por vez)</span></label>
       {!dry && (
         <label className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-amber-200">
           <input type="checkbox" className="mt-0.5" checked={ack} onChange={(e) => setAck(e.target.checked)} />
