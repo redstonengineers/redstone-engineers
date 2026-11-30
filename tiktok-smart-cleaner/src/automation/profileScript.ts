@@ -36,6 +36,7 @@ const BODY = String.raw`
   };
   var here = norm(M[1]);
   var FOLLOWING = /^(following|siguiendo)$/i, MUTUAL = /^(friends|amigos)$/i, FOLLOWISH = /^(follow|seguir)/i;
+  var GONE = /no se pudo encontrar esta cuenta|cuenta no se encuentra|couldn.t find this account|account not found/i;
   var BLOCK = /captcha|verify|verific|too many|demasiad|try again later|int[eé]ntalo m[aá]s tarde|l[ií]mite|suspicious|sospech/i;
   var WINDOW_MS = 10 * 60 * 1000, AKEY = "tsc:p:auto", DONEKEY = CFG.dryRun ? "tsc:p:done:dry" : "tsc:p:done", DKEY = "tsc:day";
   var today = new Date().toISOString().slice(0, 10), stopped = false, started = false;
@@ -95,7 +96,7 @@ const BODY = String.raw`
           var b = el.querySelector('[data-e2e="follow-button"]');
           if (b) return b;
         }
-      }
+      } else if (GONE.test(document.body.innerText || "")) return "gone";      // cuenta borrada o renombrada
       await wait(500);
     }
     return null;
@@ -124,7 +125,8 @@ const BODY = String.raw`
     var btn = await findFollow(target);
     if (stopped) return;
     st.last = Date.now();
-    if (!btn) {
+    if (btn === "gone") { markDone(target); st.gone = (st.gone || 0) + 1; say("@" + target + ": la cuenta ya no existe o cambió de nombre. Se omite (" + st.gone + " omitidas)."); }
+    else if (!btn) {
       debugView(target); st.miss = (st.miss || 0) + 1; markDone(target); aset(st);
       if (st.miss >= 5) return halt("No encuentro el botón «Siguiendo» en los perfiles (5 seguidos). Puede que TikTok haya cambiado su página o que haya cuentas no disponibles. Mira la consola.");
       say("@" + target + ": sin botón (cuenta no disponible o página distinta). Siguiente…");
