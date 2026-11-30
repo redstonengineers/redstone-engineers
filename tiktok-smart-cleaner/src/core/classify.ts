@@ -8,12 +8,16 @@ import type {
   Stats,
 } from "./types";
 
-function toMap(entries: RawEntry[], into: Record<string, AccountSource> = {}) {
+/** Diccionario sin prototipo: "constructor" o "__proto__" son usuarios válidos, no propiedades de Object. */
+const dict = (): Record<string, AccountSource> => Object.create(null);
+const has = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+
+function toMap(entries: RawEntry[], into: Record<string, AccountSource> = dict()) {
   for (const e of entries) {
     const key = normalizeUsername(e.username);
     if (!key) continue;
     // duplicados: gana el primero, conservando la fecha si faltaba
-    if (!into[key]) into[key] = { display: e.username, date: e.date };
+    if (!has(into, key)) into[key] = { display: e.username, date: e.date };
     else if (!into[key].date && e.date) into[key].date = e.date;
   }
   return into;
@@ -27,8 +31,8 @@ export function buildImportedData(
   files: ParsedFile[],
   assignUnassigned: Record<string, "followers" | "following"> = {},
 ): ImportedData {
-  const followers: Record<string, AccountSource> = {};
-  const following: Record<string, AccountSource> = {};
+  const followers = dict();
+  const following = dict();
   for (const f of files) {
     toMap(f.followers, followers);
     toMap(f.following, following);
@@ -53,7 +57,7 @@ export function buildImportedData(
 export function classify(data: ImportedData, whitelist: ReadonlySet<string>): ClassifiedAccount[] {
   const out: ClassifiedAccount[] = [];
   for (const [key, src] of Object.entries(data.following)) {
-    const followsMe = key in data.followers;
+    const followsMe = has(data.followers, key);
     const whitelisted = whitelist.has(key);
     const isFriend = followsMe || whitelisted;
     out.push({
@@ -68,7 +72,7 @@ export function classify(data: ImportedData, whitelist: ReadonlySet<string>): Cl
     });
   }
   for (const [key, src] of Object.entries(data.followers)) {
-    if (key in data.following) continue;
+    if (has(data.following, key)) continue;
     out.push({
       key,
       display: src.display,

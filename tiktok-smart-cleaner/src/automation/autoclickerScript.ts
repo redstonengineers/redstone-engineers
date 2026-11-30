@@ -36,12 +36,12 @@ const BODY = String.raw`
     try { s = decodeURIComponent(String(s)); } catch (e) { s = String(s); }
     return s.normalize("NFKC").replace(/[​-‍⁠﻿­]/g, "").trim().replace(/^@+/, "").toLowerCase();
   };
-  var targets = {}; CFG.targets.forEach(function (t) { targets[norm(t)] = true; });
+  var targets = Object.create(null); CFG.targets.forEach(function (t) { targets[norm(t)] = true; });
   var total = CFG.targets.length;
   var FOLLOWING = /^(following|siguiendo)$/i, MUTUAL = /^(friends|amigos)$/i;
   var BLOCK = /captcha|verify|verific|too many|demasiad|try again later|int[eé]ntalo m[aá]s tarde|l[ií]mite|suspicious|sospech/i;
   var POPUP = '[data-e2e="follow-info-popup"]';
-  var running = false, stopped = false, done = [], skipped = [], failed = 0, scanned = {}, seen = {};
+  var running = false, stopped = false, done = [], skipped = [], failed = 0, scanned = Object.create(null), seen = Object.create(null);
 
   // ---------- presupuesto diario (guardado en este navegador) ----------
   var today = new Date().toISOString().slice(0, 10), DKEY = "tsc:day";
@@ -70,7 +70,7 @@ const BODY = String.raw`
   // ---------- localizar filas (SOLO dentro de la ventana «Siguiendo») ----------
   function handleOf(a) { var m = (a.getAttribute("href") || "").match(/\/@([^\/?#]+)/); return m ? norm(m[1]) : null; }
   function rows(root) {
-    var out = {};
+    var out = Object.create(null);
     root.querySelectorAll('[data-e2e="follow-button"]').forEach(function (btn) {
       var t = (btn.textContent || "").trim();
       var mutual = MUTUAL.test(t);
@@ -78,7 +78,7 @@ const BODY = String.raw`
       var el = btn, key = null;
       for (var i = 0; i < 8 && el.parentElement && el.parentElement !== root; i++) {
         el = el.parentElement;
-        var keys = {}, n = 0, first = null;
+        var keys = Object.create(null), n = 0, first = null;
         el.querySelectorAll('a[href*="/@"]').forEach(function (x) { var k = handleOf(x); if (k && !keys[k]) { keys[k] = 1; n++; first = k; } });
         if (n > 1) return;                      // contenedor demasiado grande: no arriesgar
         if (n === 1) { key = first; break; }

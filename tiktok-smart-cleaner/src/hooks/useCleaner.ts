@@ -3,6 +3,7 @@ import { buildImportedData, classify, computeStats } from "../core/classify";
 import { normalizeUsername } from "../core/normalize";
 import { parseFileContent } from "../core/parse";
 import { storage } from "../core/storage";
+import { isZip, readZipTextEntries } from "../core/zip";
 import type { ImportedData, ParsedFile } from "../core/types";
 
 const MAX_BYTES = 200 * 1024 * 1024;
@@ -47,8 +48,21 @@ export function useCleaner() {
     try {
       const parsed: ParsedFile[] = [];
       for (const f of files) {
+        if (f.size > MAX_BYTES * 5) throw new Error(`"${f.name}" es demasiado grande.`);
+        if (isZip(f)) {
+          const { entries, skipped } = await readZipTextEntries(f);
+          const found = entries
+            .map((e) => parseFileContent(`${f.name}/${e.name}`, e.text))
+            .filter((p) => p.followers.length + p.following.length + p.unassigned.length > 0);
+          if (!found.length) {
+            throw new Error(`No encontré listas de seguidores ni seguidos dentro de "${f.name}"` +
+              (skipped.length ? ` (${skipped.length} archivos no se pudieron leer).` : ". ¿Pediste el formato JSON o TXT?"));
+          }
+          parsed.push(...found);
+          continue;
+        }
         if (f.size > MAX_BYTES) throw new Error(`"${f.name}" es demasiado grande.`);
-        if (!/\.(json|txt)$/i.test(f.name)) throw new Error(`"${f.name}": solo se admiten archivos .json o .txt.`);
+        if (!/\.(json|txt)$/i.test(f.name)) throw new Error(`"${f.name}": solo se admiten archivos .zip, .json o .txt.`);
         parsed.push(parseFileContent(f.name, await f.text()));
       }
       if (parsed.some((p) => p.unassigned.length > 0)) setPending(parsed);

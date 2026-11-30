@@ -28,9 +28,9 @@ export function ImportPanel({ c }: { c: Cleaner }) {
         >
           <Upload className="text-accent" size={28} />
           <span className="text-sm font-medium text-white">{c.busy ? "Procesando…" : "Arrastra aquí tu archivo o haz clic para elegirlo"}</span>
-          <span className="text-xs text-zinc-500">Formatos admitidos: .json y .txt · puedes subir varios archivos a la vez</span>
+          <span className="text-xs text-zinc-500">Formatos admitidos: .zip (tal cual lo descargas), .json y .txt · varios archivos a la vez</span>
         </button>
-        <input ref={input} type="file" accept=".json,.txt,application/json,text/plain" multiple hidden
+        <input ref={input} type="file" accept=".zip,.json,.txt,application/zip,application/json,text/plain" multiple hidden
           onChange={(e) => { pick(e.target.files); e.target.value = ""; }} />
 
         {c.error && (
@@ -49,7 +49,7 @@ export function ImportPanel({ c }: { c: Cleaner }) {
             <li>En TikTok: <span className="text-zinc-200">Perfil → Menú → Ajustes y privacidad → Cuenta → Descargar tus datos</span>.</li>
             <li>Elige el formato <span className="text-zinc-200">JSON</span> (o TXT).</li>
             <li>Solicita los datos, espera el aviso y descarga el archivo.</li>
-            <li>Si es un .zip, descomprímelo y sube el .json.</li>
+            <li>Sube el <span className="text-zinc-200">.zip</span> tal cual; se lee en tu navegador, no hace falta descomprimirlo.</li>
           </ol>
         </Card>
         <Card className="p-5">
