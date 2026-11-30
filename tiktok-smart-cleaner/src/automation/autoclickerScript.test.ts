@@ -25,3 +25,16 @@ describe("buildAutoclickerScript", () => {
     expect(s).toContain('"targets":["a","b"]');
   });
 });
+
+describe("modo automático (userscript)", () => {
+  const cfg = { targets: ["a"], delayMs: 2000, maxPerRun: 5, maxPerDay: 5, dryRun: false };
+  it("el userscript activa persist y sigue siendo JavaScript válido", () => {
+    const u = buildUserscript(cfg);
+    expect(u).toContain('"persist":true');
+    expect(u).toContain("@run-at       document-idle");
+    expect(() => new Function(u)).not.toThrow();
+  });
+  it("el script de consola no persiste estado ni recarga", () => {
+    expect(buildAutoclickerScript(cfg)).toContain('"persist":false');
+  });
+});

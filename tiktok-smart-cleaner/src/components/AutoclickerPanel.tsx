@@ -50,8 +50,12 @@ export function AutoclickerPanel({ keys }: { keys: string[] }) {
       )}
       <div className="grid grid-cols-2 gap-2">
         <Button disabled={!ready} onClick={copy}>{copied ? <Check size={14} /> : <ClipboardCopy size={14} />} {copied ? "Copiado" : "Copiar"}</Button>
-        <Button disabled={!ready} onClick={() => download("tiktok-smart-cleaner.user.js", buildUserscript(cfg), "text/javascript")}><Download size={14} /> .user.js</Button>
+        <Button disabled={!ready} onClick={() => download("tiktok-smart-cleaner.user.js", buildUserscript(cfg), "text/javascript")}><Download size={14} /> .user.js (auto)</Button>
       </div>
+      <p className="rounded-md border border-ink-600 p-2">
+        <b className="text-zinc-200">Modo automático (.user.js):</b> requiere Tampermonkey o Violentmonkey. Si la lista no avanza, recarga la página, reabre «Siguiendo» y continúa sola. Se detiene ante verificaciones, límites o si TikTok no registra los cambios, y no se reanuda si pasan más de 10 minutos.
+        El botón «Copiar» (consola) no recarga: es de un solo uso.
+      </p>
       <ol className="list-decimal space-y-1 pl-4">
         <li>Empieza con <b>Simulación</b> para ver qué marcaría.</li>
         <li>En tiktok.com abre <b>tu perfil</b> y pulsa el contador <b>Siguiendo</b> (no el menú de la izquierda).</li>
